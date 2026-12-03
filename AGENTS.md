@@ -68,3 +68,16 @@ Follow `.agents/skills/git-workflow` and `.agents/skills/create-pr` / `update-pr
 - The game's sim is deterministic (seeded RNG, fixed 60 Hz step); recorded plays replay from inputs. Keep randomness
   inside `rand(state)` and input through the controls/driver path, or replays break.
 - `.agent/` holds local handoff state and is git-ignored.
+
+<!-- known-good-route:agents:begin -->
+
+## Agent skills
+
+Generated from the `metadata.agents-role` and `metadata.agents-text` of the skills installed in `.agents/skills`. Edit outside the `known-good-route:agents` markers only.
+
+Delivery (defaults, no `ORCHESTRATION.md`): entry points that develop, review, test or publish a change continue through `/deliver` to the `merged` endpoint. A defaulted setting gives way to a default stated in the person's standing global agent instructions.
+
+- Start with `/create-pr`: Publish the current change as a pull request and bring it to ready for review.
+- Start with `/update-pr`: Push new changes to an existing pull request and refresh its metadata.
+
+<!-- known-good-route:agents:end -->

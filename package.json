@@ -15,6 +15,7 @@
     "scan": "varlock scan",
     "verify:visual": "bun e2e/verify-visual.mjs",
     "walkthrough": "bun e2e/walkthrough.ts",
+    "with-server": "bun scripts/with-server.ts",
     "balance": "bun scripts/balance.ts",
     "plays": "varlock run --inject vars --filter=BLOB_READ_WRITE_TOKEN -- bun --no-env-file scripts/plays.ts",
     "assets": "varlock run --inject vars --filter=#pipeline -- bun --no-env-file pipeline/run.ts",

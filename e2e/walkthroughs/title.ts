@@ -1,5 +1,6 @@
 // An example walkthrough: the title screen, then the first seconds of a night. Run it against a local build with
-// `bun run walkthrough -- e2e/walkthroughs/title.ts --out /tmp/title-walkthrough`, and copy it as a starting point for
+// `bun run with-server -- 3720 bun run walkthrough -- e2e/walkthroughs/title.ts --url http://localhost:3720 --out
+// /tmp/title-walkthrough` (docs/tooling.md, "A local server"), and copy it as a starting point for
 // a pull request's walkthrough (keep pull-request scripts outside the repo; only the tool and this example live here).
 import type { Walkthrough } from "../walkthrough";
 

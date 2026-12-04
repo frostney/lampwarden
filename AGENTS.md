@@ -13,9 +13,9 @@ Conventions come from the project-local skills in `.agents/skills/` (`project-st
 - `bun install`, then `bun run dev`. Bun is the only package manager; `bun.lock` is the only lockfile.
 - `bun run check` is the gate: Biome, TypeScript, `bun test`, Knip, the Varlock secret scan, the generated-file checks
   and `next build`.
-- `bun run verify:visual -- --url http://localhost:3000` against a local production server (`docs/tooling.md`, "A local
-  server": start it in the background, keep its PID and stop it with `kill`): the headed visual verifier. Run it and
-  look at `verify-out/sheet.png` after every change that can show on screen.
+- `bun run build && bun run with-server -- 3720 bun run verify:visual -- --url http://localhost:3720`: the headed visual
+  verifier, against a production server that `with-server` starts and stops (`docs/tooling.md`, "A local server"). Run
+  it and look at `verify-out/sheet.png` after every change that can show on screen.
 - Rendering a sprite needs Vercel auth and a snapshot: `docs/tooling.md`, "Rendering needs Vercel auth".
 - `bun run balance` plays nights headlessly; `bun run plays` reports from recorded plays (needs `vercel env pull`).
 
@@ -41,8 +41,8 @@ Follow `.agents/skills/git-workflow` and `.agents/skills/create-pr` / `update-pr
   subtitles. Upload with `gh pr create --attach` / `gh pr edit --attach`; never commit evidence media. Code-only
   changes attach the verifier contact sheet showing nothing moved.
 - Make the video with `bun run walkthrough -- <script.ts> --url <server> --out <dir>` (`e2e/walkthrough.ts`): copy
-  `e2e/walkthroughs/title.ts` to a script outside the repo, write one caption per segment, run it against a local
-  server (`docs/tooling.md`, "A local server"), and look at `<dir>/check.png` before attaching
+  `e2e/walkthroughs/title.ts` to a script outside the repo, write one caption per segment, run it under
+  `bun run with-server` (`docs/tooling.md`, "A local server"), and look at `<dir>/check.png` before attaching
   `<dir>/walkthrough.mp4`. `<dir>/stills/` holds each segment's last frame for the before/after shots.
 - Write PR bodies with local file references (`![alt](./shot.png)`), run the publication guard on that file, then
   upload with `--attach`. Never run the guard on a body that already holds uploaded attachment URLs: GitHub serves

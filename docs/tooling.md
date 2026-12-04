@@ -12,6 +12,7 @@
 | `bun run scan`                         | `varlock scan`: fails when the value of a secret declared in `.env.schema` that this machine can resolve sits in plaintext in a tracked or unignored file (Environment).                                                    |
 | `bun run check:generated`              | Fails when a generated file no longer matches its source: `pipeline/kit/kit.ts`, the logo assets and the decor table `src/scene/decor-extents.ts`, each by its builder's `--check` (fix: `bun run kit`, `logo`, `decor`).   |
 | `bun run verify:visual -- --url <url>` | The end-to-end check, `e2e/verify-visual.mjs`: a headed visual verifier (desktop Chromium, iPhone profiles in WebKit, a mocked gamepad); writes `verify-out/`.                                                              |
+| `bun run with-server -- <port> <cmd>`  | Starts the production server on a free port, runs the command against it and stops the server, `scripts/with-server.ts` ("A local server" below).                                                                           |
 | `bun run walkthrough -- <script.ts>`   | Records a pull request's narrated, subtitled walkthrough, `e2e/walkthrough.ts`, from a script of segments (example: `e2e/walkthroughs/title.ts`); writes `walkthrough-out/`. Needs `ffmpeg` and macOS `say` or `espeak-ng`. |
 | `bun run balance`                      | Plays nights headlessly with an idle warden, a perfect bot and a human-paced bot (`[runs] [only]`; `-- --director`: under stub director decisions).                                                                         |
 | `bun run plays`                        | Balance report from recorded plays in Blob storage.                                                                                                                                                                         |
@@ -177,25 +178,19 @@ bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY production -
 ## A local server
 
 The visual verifier, the walkthrough recorder and `scripts/measure-pixel-scaling.mjs` run against a production server.
-Start the server in the background only when the build passed and nothing answers on its port yet, keep its PID, run
-against it only while it is still running, and stop it by that PID:
+`bun run with-server -- <port> <command...>` (`scripts/with-server.ts`) owns that server: it refuses a port that already
+answers (another checkout's server would take the run), starts `bun run start -- -p <port>`, waits up to 60 s for it to
+answer, runs the command, and stops the server by its PID when the command ends, fails, or is interrupted, leaving with
+the command's exit code:
 
 ```
-bun run build && ! curl -so /dev/null http://localhost:3720 && { bun run start -- -p 3720 & server=$!; }
-until curl -so /dev/null http://localhost:3720; do kill -0 "$server" || break; sleep 1; done
-kill -0 "$server" && bun run verify:visual -- --url http://localhost:3720    # or the walkthrough or the measurement
-kill "$server"
+bun run build && bun run with-server -- 3720 bun run verify:visual -- --url http://localhost:3720
 ```
 
-When the build fails, or another checkout's server already answers on the port, nothing starts, `$server` stays empty
-and nothing runs against the port: pick another port then. Run the steps in one shell; a tool that starts a new shell
-for each call loses `$server`, so keep the PID in a file instead (`echo "$server" > "$pidfile"`, later
-`kill "$(cat "$pidfile")"`).
-
-`bun run start` passes the `SIGTERM` on to Next.js, so the server stops and frees its port. Backgrounding the whole
-`bun run build && bun run start &` instead backgrounds a subshell: `$!` is then the subshell's PID, and killing it leaves
-`bun run start` and the server running. Don't stop the server by name: Next.js renames its process `next-server (vX.Y.Z)`,
-so `pkill -f 'next start'` matches nothing, and a pattern can stop another session's server.
+Don't background `bun run start` by hand: backgrounding `bun run build && bun run start &` backgrounds a subshell, and
+killing its `$!` leaves `bun run start` and the server running. Don't stop a server by name either: Next.js renames its
+process `next-server (vX.Y.Z)`, so `pkill -f 'next start'` matches nothing, and a pattern can stop another session's
+server.
 
 ## Visual verifier
 

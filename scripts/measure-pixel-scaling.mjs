@@ -5,7 +5,7 @@
 // same canvas a production build would have with that `resolution` (the scene makes no Text and no generated textures,
 // so nothing else depends on it). It does not touch the game's behaviour.
 //
-// usage: bun run build && bun run start -- -p 3720 &
+// usage: bun run build && bun run with-server -- 3720 \
 //        bun scripts/measure-pixel-scaling.mjs --url http://localhost:3720 [--profile desktop-2x,desktop-1.5x,phone-land,phone-port]
 //                                              [--seconds 20] [--runs 3] [--out measure-out] [--looks-only]
 // Headed browsers only (real GPU compositing). The run takes the screen lock /tmp/lw-screen.lock that agents hold while they run a headed browser (this script and the agents

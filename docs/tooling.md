@@ -12,6 +12,7 @@
 | `bun run scan`                         | `varlock scan`: fails when the value of a secret declared in `.env.schema` that this machine can resolve sits in plaintext in a tracked or unignored file (Environment).                                                    |
 | `bun run check:generated`              | Fails when a generated file no longer matches its source: `pipeline/kit/kit.ts`, the logo assets and the decor table `src/scene/decor-extents.ts`, each by its builder's `--check` (fix: `bun run kit`, `logo`, `decor`).   |
 | `bun run verify:visual -- --url <url>` | The end-to-end check, `e2e/verify-visual.mjs`: a headed visual verifier (desktop Chromium, iPhone profiles in WebKit, a mocked gamepad); writes `verify-out/`.                                                              |
+| `bun run with-server -- <port> <cmd>`  | Starts the production server on a free port, runs the command against it and stops the server, `scripts/with-server.ts` ("A local server" below).                                                                           |
 | `bun run walkthrough -- <script.ts>`   | Records a pull request's narrated, subtitled walkthrough, `e2e/walkthrough.ts`, from a script of segments (example: `e2e/walkthroughs/title.ts`); writes `walkthrough-out/`. Needs `ffmpeg` and macOS `say` or `espeak-ng`. |
 | `bun run balance`                      | Plays nights headlessly with an idle warden, a perfect bot and a human-paced bot (`[runs] [only]`; `-- --director`: under stub director decisions).                                                                         |
 | `bun run plays`                        | Balance report from recorded plays in Blob storage.                                                                                                                                                                         |
@@ -174,13 +175,30 @@ bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY preview --se
 bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY production --sensitive
 ```
 
+## A local server
+
+The visual verifier, the walkthrough recorder and `scripts/measure-pixel-scaling.mjs` run against a production server.
+`bun run with-server -- <port> <command...>` (`scripts/with-server.ts`) owns that server: it refuses a port that already
+answers (another checkout's server would take the run), starts `bun run start -- -p <port>`, waits up to 60 s for it to
+answer, runs the command, and stops the server by its PID when the command ends, fails, or is interrupted, leaving with
+the command's exit code:
+
+```
+bun run build && bun run with-server -- 3720 bun run verify:visual -- --url http://localhost:3720
+```
+
+Don't background `bun run start` by hand: backgrounding `bun run build && bun run start &` backgrounds a subshell, and
+killing its `$!` leaves `bun run start` and the server running. Don't stop a server by name either: Next.js renames its
+process `next-server (vX.Y.Z)`, so `pkill -f 'next start'` matches nothing, and a pattern can stop another session's
+server.
+
 ## Visual verifier
 
 `bun run verify:visual -- --url <url>` (`e2e/verify-visual.mjs`) drives the real game in a headed Chromium, plus iPhone
 profiles in WebKit and a mocked gamepad, into fixed scenarios with the sim paused and the clock frozen, and screenshots
 each. It checks pixels and the DOM (lit lanterns glow, dark lamps have no light pool, monsters are drawn where they stand,
 the scene brightens towards dawn, each upgrade has its icon, no console errors) and diffs every pass against the last
-approved one. Run it against `bun run build && bun run start`, then look at `verify-out/sheet.png` (git-ignored) after
+approved one. Run it against a local server (above), then look at `verify-out/sheet.png` (git-ignored) after
 every change that can show on screen. `--update` approves the pass as the new baseline; `--headless` exists, but the
 report then says the pass was not visual. The creature, building, recording and director APIs are stubbed, so it never reaches Mubit. The building scenario (21c) stubs a recoloured committed house as the live building: the title line, the building drawn in the plaza's building slot at its record's anchor, its id recorded with the night and shown again on replay, and the committed plaza when its sprite will not load or a play has no building. The game opened with
 `?verify=1` does not upload its nights.

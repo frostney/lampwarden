@@ -3,7 +3,8 @@
 // deterministic and never drops frames), or a still image. Every segment gets a Tiny5 caption band above it and its
 // caption read aloud (macOS `say`, else `espeak-ng`); footage holds its last frame until the narration ends.
 //
-// usage: bun run build && bun run start &   then   bun run walkthrough -- <script.ts> [--url <url>] [--out <dir>] [--headed]
+// usage: bun run build && bun run with-server -- 3720 bun run walkthrough -- <script.ts> --url http://localhost:3720 [--out <dir>] [--headed]
+//        (with-server starts and stops the server: docs/tooling.md, "A local server")
 //   --url replaces the script's url (a server on another port)
 //   <out>/walkthrough.mp4   the video (1920x1400: a 200 px caption band over 1920x1200 footage)
 //   <out>/stills/<id>.png   the last frame of each footage segment, for the pull request's stills

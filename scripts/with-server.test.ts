@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { withServer } from "./with-server";
 
@@ -58,6 +61,63 @@ describe("withServer", () => {
     } finally {
       other.stop(true);
     }
+  });
+
+  describe("interrupted", () => {
+    let directory = "";
+    beforeAll(() => {
+      directory = mkdtempSync(join(tmpdir(), "with-server-"));
+    });
+    afterAll(() => {
+      rmSync(directory, { recursive: true, force: true });
+    });
+
+    // A stand-in that writes `started`, answers after `listenAfterMs`, and on SIGTERM takes 600 ms to leave, as a
+    // server finishing its requests would.
+    const slowServer = (port: number, listenAfterMs: number) => [
+      "bun",
+      "-e",
+      `await Bun.write(${JSON.stringify(join(directory, "started"))}, "");
+       process.on("SIGTERM", () => setTimeout(() => process.exit(), 600));
+       setTimeout(() => Bun.serve({ port: ${port}, fetch: () => new Response("lampwarden") }), ${listenAfterMs});
+       setTimeout(() => process.exit(), 30_000);`,
+    ];
+    const writes = (name: string) => ["bun", "-e", `await Bun.write(${JSON.stringify(join(directory, name))}, "")`];
+    // runs withServer in a process of its own, so the test can signal it
+    const wrapper = (port: number, command: string[], server: string[]) =>
+      Bun.spawn([
+        "bun",
+        "-e",
+        `const { withServer } = await import(${JSON.stringify(join(import.meta.dir, "with-server.ts"))});
+         process.exit(await withServer({ port: ${port}, command: ${JSON.stringify(command)}, server: ${JSON.stringify(server)} }));`,
+      ]);
+    const waitFor = async (name: string) => {
+      while (!existsSync(join(directory, name))) {
+        await Bun.sleep(20);
+      }
+    };
+
+    test("a signal while the server starts stops it, and the command never runs", async () => {
+      rmSync(join(directory, "started"), { force: true });
+      const port = freePort();
+      const wrapped = wrapper(port, writes("ran"), slowServer(port, 200));
+      await waitFor("started");
+      wrapped.kill("SIGTERM");
+      expect(await wrapped.exited).toBe(143);
+      expect(existsSync(join(directory, "ran"))).toBe(false);
+      expect(await answers(port)).toBe(false);
+    });
+
+    test("a signal while the server stops waits until it has stopped", async () => {
+      rmSync(join(directory, "started"), { force: true });
+      const port = freePort();
+      const wrapped = wrapper(port, writes("done"), slowServer(port, 0));
+      await waitFor("done");
+      await Bun.sleep(100); // the command has left; the server is taking its 600 ms
+      wrapped.kill("SIGTERM");
+      expect(await wrapped.exited).toBe(143);
+      expect(await answers(port)).toBe(false);
+    });
   });
 
   test("does not run the command when the server exits before it answers", async () => {

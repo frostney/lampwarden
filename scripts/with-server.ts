@@ -69,30 +69,42 @@ export const withServer = async ({ port, command, server: serverCommand }: Optio
     stdio: ["ignore", "inherit", "inherit"],
   });
   let run: Subprocess | null = null;
-  // Ctrl-C or a harness's timeout stops the command and the server too, then leaves as that signal would have
-  const onSignal = async (signal: NodeJS.Signals) => {
-    const number = signal === "SIGINT" ? SIGNAL_NUMBERS.SIGINT : SIGNAL_NUMBERS.SIGTERM;
-    try {
-      await Promise.all([run ? stop(run) : null, stop(server)]);
-    } finally {
-      process.exit(SIGNAL_EXIT_BASE + number);
+  let interruptedExit: number | null = null;
+  // Ctrl-C or a harness's timeout stops the command and the server too, and the run leaves as that signal would have.
+  // The handlers stay installed until the server has stopped, so a signal during cleanup changes only the exit code,
+  // and the run still leaves only once the server is gone.
+  const onSignal = (signal: NodeJS.Signals) => {
+    // set before anything is awaited, so a server that answers from now on starts no command
+    interruptedExit = SIGNAL_EXIT_BASE + (signal === "SIGINT" ? SIGNAL_NUMBERS.SIGINT : SIGNAL_NUMBERS.SIGTERM);
+    if (run) {
+      run.kill("SIGTERM");
     }
+    server.kill("SIGTERM");
   };
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
-  try {
+  const runCommand = async () => {
     const failure = await waitUntilAnswering(url, server);
+    if (interruptedExit !== null) {
+      return interruptedExit;
+    }
     if (failure) {
       console.error(`with-server: ${failure}`);
       return EXIT_FAILURE;
     }
     run = Bun.spawn(command, { stdio: ["inherit", "inherit", "inherit"] });
     return await run.exited;
+  };
+  let exitCode = EXIT_FAILURE;
+  try {
+    exitCode = await runCommand();
   } finally {
+    await stop(server);
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
-    await stop(server);
   }
+  // read after the server has stopped: a signal during that stop decides the exit code too
+  return interruptedExit ?? exitCode;
 };
 
 if (import.meta.main) {

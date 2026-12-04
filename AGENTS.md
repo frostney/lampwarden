@@ -13,8 +13,9 @@ Conventions come from the project-local skills in `.agents/skills/` (`project-st
 - `bun install`, then `bun run dev`. Bun is the only package manager; `bun.lock` is the only lockfile.
 - `bun run check` is the gate: Biome, TypeScript, `bun test`, Knip, the Varlock secret scan, the generated-file checks
   and `next build`.
-- `bun run verify:visual -- --url http://localhost:3000` against `bun run build && bun run start`: the headed visual
-  verifier. Run it and look at `verify-out/sheet.png` after every change that can show on screen.
+- `bun run verify:visual -- --url http://localhost:3000` against a local production server (`docs/tooling.md`, "A local
+  server": start it in the background, keep its PID and stop it with `kill`): the headed visual verifier. Run it and
+  look at `verify-out/sheet.png` after every change that can show on screen.
 - Rendering a sprite needs Vercel auth and a snapshot: `docs/tooling.md`, "Rendering needs Vercel auth".
 - `bun run balance` plays nights headlessly; `bun run plays` reports from recorded plays (needs `vercel env pull`).
 

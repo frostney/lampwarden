@@ -2,7 +2,8 @@
 // scenarios with a frozen clock, screenshots each, runs pixel and DOM checks, diffs against the last approved pass,
 // and writes a labelled contact sheet to look at.
 //
-// usage: bun run build && bun run start &   then   bun run verify:visual -- [--url http://localhost:3000] [--update] [--headless]
+// usage: bun run build; bun run start & server=$!   then   bun run verify:visual -- [--url http://localhost:3000] [--update] [--headless]
+//        and kill "$server" when done (docs/tooling.md, "A local server")
 //   verify-out/latest/*.png   this pass        verify-out/baseline/*.png   last approved pass (--update copies latest there)
 //   verify-out/sheet.png      contact sheet    verify-out/report.json      checks and diffs
 // Exit code 1 when a check fails. --headless runs without a window; the report then says the pass was not visual.

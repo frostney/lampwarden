@@ -174,13 +174,30 @@ bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY preview --se
 bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY production --sensitive
 ```
 
+## A local server
+
+The visual verifier, the walkthrough recorder and `scripts/measure-pixel-scaling.mjs` run against a production server.
+Build first, then start the server on its own in the background and keep its PID:
+
+```
+bun run build
+bun run start & server=$!      # or: bun run start -- -p 3720 & server=$!
+# ... run the verifier, walkthrough or measurement ...
+kill "$server"
+```
+
+`bun run start` passes the `SIGTERM` on to Next.js, so the server stops and frees its port. Backgrounding the whole
+`bun run build && bun run start &` instead backgrounds a subshell: `$!` is then the subshell's PID, and killing it leaves
+`bun run start` and the server running. Don't stop the server by name: Next.js renames its process `next-server (vX.Y.Z)`,
+so `pkill -f 'next start'` matches nothing, and a pattern can stop another session's server.
+
 ## Visual verifier
 
 `bun run verify:visual -- --url <url>` (`e2e/verify-visual.mjs`) drives the real game in a headed Chromium, plus iPhone
 profiles in WebKit and a mocked gamepad, into fixed scenarios with the sim paused and the clock frozen, and screenshots
 each. It checks pixels and the DOM (lit lanterns glow, dark lamps have no light pool, monsters are drawn where they stand,
 the scene brightens towards dawn, each upgrade has its icon, no console errors) and diffs every pass against the last
-approved one. Run it against `bun run build && bun run start`, then look at `verify-out/sheet.png` (git-ignored) after
+approved one. Run it against a local server (above), then look at `verify-out/sheet.png` (git-ignored) after
 every change that can show on screen. `--update` approves the pass as the new baseline; `--headless` exists, but the
 report then says the pass was not visual. The creature, building, recording and director APIs are stubbed, so it never reaches Mubit. The building scenario (21c) stubs a recoloured committed house as the live building: the title line, the building drawn in the plaza's building slot at its record's anchor, its id recorded with the night and shown again on replay, and the committed plaza when its sprite will not load or a play has no building. The game opened with
 `?verify=1` does not upload its nights.

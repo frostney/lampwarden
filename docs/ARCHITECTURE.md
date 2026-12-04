@@ -366,7 +366,7 @@ How it looks, from `diff-A-*.png` and `crops.png` written next to the numbers (e
 **Recommendation: keep A.** It is already a cheap place (a 1× draw, then a compositor texture scale that takes no CPU work in the page), it keeps every layer on one pixel grid, and B/C draw 2-4× the pixels for no gain in
 what a player sees at the display's refresh. Neither B nor C wins on speed and look, so the default is not changed. If a
 sharper vector layer were ever wanted, `src/scene/layers.ts` would have to round or snap its strokes and the props'
-anchors first. To repeat: `bun run build && bun run start -- -p 3720`, then `bun scripts/measure-pixel-scaling.mjs --url http://localhost:3720`
+anchors first. To repeat: start a server on port 3720 (`docs/tooling.md`, "A local server"), then `bun scripts/measure-pixel-scaling.mjs --url http://localhost:3720`
 (see the script's header; it takes `/tmp/lw-screen.lock`, the lock agents hold around headed browsers, while it runs).
 
 ## Logo

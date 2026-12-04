@@ -177,14 +177,20 @@ bunx varlock generate-key --plain | vercel env add _VARLOCK_ENV_KEY production -
 ## A local server
 
 The visual verifier, the walkthrough recorder and `scripts/measure-pixel-scaling.mjs` run against a production server.
-Build first, then start the server on its own in the background and keep its PID:
+Start the server in the background only when the build passed and nothing answers on its port yet, keep its PID, run
+against it only while it is still running, and stop it by that PID:
 
 ```
-bun run build
-bun run start & server=$!      # or: bun run start -- -p 3720 & server=$!
-# ... run the verifier, walkthrough or measurement ...
+bun run build && ! curl -so /dev/null http://localhost:3720 && { bun run start -- -p 3720 & server=$!; }
+until curl -so /dev/null http://localhost:3720; do kill -0 "$server" || break; sleep 1; done
+kill -0 "$server" && bun run verify:visual -- --url http://localhost:3720    # or the walkthrough or the measurement
 kill "$server"
 ```
+
+When the build fails, or another checkout's server already answers on the port, nothing starts, `$server` stays empty
+and nothing runs against the port: pick another port then. Run the steps in one shell; a tool that starts a new shell
+for each call loses `$server`, so keep the PID in a file instead (`echo "$server" > "$pidfile"`, later
+`kill "$(cat "$pidfile")"`).
 
 `bun run start` passes the `SIGTERM` on to Next.js, so the server stops and frees its port. Backgrounding the whole
 `bun run build && bun run start &` instead backgrounds a subshell: `$!` is then the subshell's PID, and killing it leaves

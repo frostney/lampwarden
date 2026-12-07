@@ -363,7 +363,10 @@ const browser = await chromium.launch({ headless: HEADLESS, args: ["--window-siz
 let page = await browser.newPage({ viewport: { width: 1000, height: 640 }, deviceScaleFactor: 1 });
 await stubSea(page);
 await stubDirector(page);
-const lab = await browser.newPage(); // blank page used to decode and compare PNGs
+// A blank page used to decode and compare PNGs, in a headless browser of its own: a second page of the headed browser
+// opens a window in front of the game's, and the game page's first mouse press then sets no :active.
+const labBrowser = await chromium.launch({ headless: true });
+const lab = await labBrowser.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
 page.on("console", (message) => {
@@ -789,39 +792,75 @@ async function checkTitleScroll(tag, viewportWidth, viewportHeight) {
     scroll.unreachable.join(", "),
   );
 }
+// Runs `measure` with the element held in :active by DevTools, as the mouse holds it, but with no pointer to lose.
+async function withForcedActive(locator, measure) {
+  const session = await page.context().newCDPSession(page);
+  let nodeId = null;
+  try {
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
+    await session.send("DOM.getDocument", { depth: 0 });
+    await locator.evaluate((element) => {
+      window.verifyPressTarget = element;
+    });
+    const { result } = await session.send("Runtime.evaluate", { expression: "window.verifyPressTarget" });
+    ({ nodeId } = await session.send("DOM.requestNode", { objectId: result.objectId }));
+    await session.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["active"] });
+    return await measure();
+  } finally {
+    if (nodeId !== null) {
+      await session.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+    }
+    await page.evaluate(() => {
+      delete window.verifyPressTarget;
+    });
+    await session.detach();
+  }
+}
 // A button's pressed look: held down with the mouse it sinks 1 to 2 px onto its edge, the edge shrinks away and the face
-// darkens (measured on a screenshot of its face, as well as in its style). The mouse is let go away from the button, so
-// nothing is clicked. A disabled button stays as it is.
+// darkens. The mouse is let go away from the button, so nothing is clicked. A disabled button stays as it is.
+// The held button's place and style are read while the mouse holds it. Its face is measured on screenshots, at rest and
+// held in :active by DevTools with the same style as under the mouse: in a headed browser on Linux a screenshot lets
+// the desktop's own pointer, wherever it is, reach the page, and that ends a press the mouse holds before the capture.
 async function checkPress(tag, name, locator, disabled = false) {
   await locator.scrollIntoViewIfNeeded();
-  const read = async () => {
-    const box = await locator.boundingBox();
-    const style = await locator.evaluate((element) => {
+  const style = () =>
+    locator.evaluate((element) => {
       const computed = getComputedStyle(element);
-      return { edge: computed.getPropertyValue("--edge").trim(), face: computed.backgroundImage };
+      return {
+        top: element.getBoundingClientRect().top,
+        edge: computed.getPropertyValue("--edge").trim(),
+        face: computed.backgroundImage,
+      };
     });
+  const brightness = async () => {
+    const box = await locator.boundingBox();
     const picture = await page.screenshot({
       clip: { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 },
     });
-    const [brightness] = await luminance(picture.toString("base64"), [[0, 0, box.width - 8, box.height - 8]]);
-    return { top: box.y, brightness, ...style };
+    const [mean] = await luminance(picture.toString("base64"), [[0, 0, box.width - 8, box.height - 8]]);
+    return mean;
   };
+  await page.mouse.move(2, 2);
+  const rest = { ...(await style()), brightness: await brightness() };
   const box = await locator.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const rest = await read();
   await page.mouse.down();
-  const held = await read();
+  const held = await style();
   await page.mouse.move(2, 2);
   await page.mouse.up();
+  const forced = await withForcedActive(locator, async () => ({ ...(await style()), brightness: await brightness() }));
   const sank = held.top - rest.top;
-  const darker = rest.brightness - held.brightness;
-  const detail = `sank ${sank.toFixed(1)} px, edge ${rest.edge} → ${held.edge}, face ${darker.toFixed(1)} darker`;
+  const darker = rest.brightness - forced.brightness;
+  const asHeld = forced.top === held.top && forced.edge === held.edge && forced.face === held.face;
+  const detail = `sank ${sank.toFixed(1)} px, edge ${rest.edge} → ${held.edge}, face ${darker.toFixed(1)} darker${asHeld ? "" : ` (held in :active it looks other than under the mouse: ${JSON.stringify({ held, forced })})`}`;
   check(
     tag,
     name,
-    disabled
-      ? sank === 0 && held.edge === rest.edge && held.face === rest.face && Math.abs(darker) < 1
-      : sank >= 1 && sank <= 2 && rest.edge !== "0px" && held.edge === "0px" && held.face !== "none" && darker > 3,
+    asHeld &&
+      (disabled
+        ? sank === 0 && held.edge === rest.edge && held.face === rest.face && Math.abs(darker) < 1
+        : sank >= 1 && sank <= 2 && rest.edge !== "0px" && held.edge === "0px" && held.face !== "none" && darker > 3),
     detail,
   );
 }
@@ -5302,4 +5341,5 @@ for (const [name, share] of Object.entries(diffs)) {
   }
 }
 await browser.close();
+await labBrowser.close();
 process.exit(failed.length ? 1 : 0);

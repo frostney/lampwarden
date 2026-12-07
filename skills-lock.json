@@ -5,13 +5,13 @@
       "source": "frostney/known-good-route",
       "sourceType": "github",
       "skillPath": "create-pr/SKILL.md",
-      "computedHash": "2ed008092f4631ea5451d17aa4ebb0f93219aa4fe039b536d1d97ead4f3bbf79"
+      "computedHash": "f644ef8269733f841e35a657515eecadf2b83e737c3d080e422d1feb2e89b2c4"
     },
     "git-workflow": {
       "source": "frostney/known-good-route",
       "sourceType": "github",
       "skillPath": "git-workflow/SKILL.md",
-      "computedHash": "5e6052ea4759dd4ac847deb055fe4da22852a4927aa8f8b7cdd898cad97ac84e"
+      "computedHash": "bf6a9a083b8223b033c536b9965829bc383fc89c4b346b3e42f81b779561df83"
     },
     "project-structure": {
       "source": "frostney/known-good-route",

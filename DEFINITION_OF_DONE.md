@@ -36,6 +36,9 @@ again on the live deployment after the merge. Stubbed or sample responses do not
   marks headless passes as non-visual).
 - **Sprite rendering, kit, or sandbox runner changes:** run `bun run check:pixels` in Vercel Sandbox against a matching
   `VERCEL_SANDBOX_SNAPSHOT_ID` (requires Vercel auth; see [docs/tooling.md](docs/tooling.md#rendering-needs-vercel-auth)).
+  When `pipeline/kit/kit.ts` or `pipeline/render/` changed, also rebuild the snapshot (`bun run sandbox:snapshot`),
+  ensure the Vercel preview environment uses that matching `VERCEL_SANDBOX_SNAPSHOT_ID`, and confirm a live
+  creature or building generation/render succeeds through the preview deployment.
 - **Creature, building, director, or play-recording API changes:** `e2e/verify-visual.mjs` stubs `**/api/creatures/**`,
   `**/api/buildings/**`, `**/api/director`, and `**/api/plays` so visual runs never call live providers. Changes to
   those paths also require playing a live night against the Vercel preview deployment (or a local server configured with
@@ -47,7 +50,10 @@ again on the live deployment after the merge. Stubbed or sample responses do not
   1. Wait for `.github/workflows/check.yml` and Vercel's production deployment for the merge commit to finish.
   2. Run the headed visual verifier against the live production site
      (`bun run verify:visual -- --url https://lampwarden.vercel.app`) and inspect `verify-out/sheet.png`.
-  3. For sprite rendering, kit, or sandbox changes, confirm `bun run check:pixels` passes on the merged commit.
+  3. For sprite rendering, kit, or sandbox changes, confirm `bun run check:pixels` passes on the merged commit; when
+     `pipeline/kit/kit.ts` or `pipeline/render/` changed, confirm Vercel production's `VERCEL_SANDBOX_SNAPSHOT_ID`
+     matches the rebuilt snapshot and verify a live creature or building generation/render succeeds through
+     `https://lampwarden.vercel.app`.
   4. For creature, building, director, or play-recording API changes, play a live night on
      `https://lampwarden.vercel.app` and confirm real provider responses and play recording succeed end to end.
 - For docs- or CI-only changes that do not alter the deployed app, confirm the merged files and passing `check.yml` and
